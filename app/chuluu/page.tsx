@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Leave = {
   id: string
@@ -67,7 +68,7 @@ export default function ChuluuPage() {
     let file_url: string | null = null
     if (form.file) {
       const path = `leaves/${Date.now()}_${form.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, form.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(form.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null

@@ -4,9 +4,10 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Duty = { id: string; date: string; teacher_id: string; note: string | null; employees?: { last_name: string; first_name: string } | null }
-type Report = { id: string; date: string; teacher_id: string; category: string; title: string | null; description: string | null; file_url: string | null; extra_links: string[]; created_at: string; employees?: { last_name: string; first_name: string } | null }
+type Report = { id: string; date: string; week_start?: string | null; teacher_id: string; category: string; title: string | null; description: string | null; file_url: string | null; extra_links: string[]; created_at: string; employees?: { last_name: string; first_name: string } | null }
 type Emp = { id: string; last_name: string; first_name: string; role: string; is_duty_teacher?: boolean }
 
 const CATS = {
@@ -44,6 +45,8 @@ export default function JuuruPage() {
   const [groups, setGroups] = useState<{ id: number; code: string; name: string; icon: string; color: string }[]>([])
   const [dgaRows, setDgaRows] = useState<Record<number, { present: number; absent: number; note: string; id?: string }>>({})
   const [saving, setSaving] = useState(false)
+  // Аль долоо хоногийн тайлан бэ (өмнөх долоо хоногийг нөхөж оруулах боломжтой)
+  const [weekDate, setWeekDate] = useState(today())
 
   async function load() {
     setLoading(true)
@@ -108,6 +111,12 @@ export default function JuuruPage() {
   const iAmOnDutyToday = myDutyDates.has(today())
   const iAmDutyTeacher = myDutyDates.size > 0 || teachers.some((t) => t.id === me?.id)
   const myReports = reports.filter((r) => r.teacher_id === me?.id)
+  // Миний жижүүрийн долоо хоногууд (шинэ нь эхэндээ) ба тайлан илгээсэн долоо хоногууд
+  const myWeeks = useMemo(() => Array.from(new Set(Array.from(myDutyDates).map((d) => mondayOfDate(d))))
+    .filter((m) => m <= today()).sort().reverse(), [myDutyDates])
+  // Хуучин тайлангийн week_start нь нэг өдрөөр хойш (Ням) хадгалагдсан байж болох тул +1 өдөр нэмж Даваа руу тааруулна
+  const reportedWeeks = useMemo(() => new Set(myReports.map((r) => mondayOfDate(r.week_start ? addDays(r.week_start, 1) : r.date))), [myReports])
+  function openWeekForm(d = today()) { setWeekDate(d); setShowRepForm(true) }
 
   async function addSchedule() {
     if (!schedForm.teacher_id || !schedForm.date) { alert('Долоо хоногийн эхлэлийн огноо, багш сонгоно уу'); return }
@@ -140,21 +149,26 @@ export default function JuuruPage() {
     if (!me) return
     const filled = (Object.keys(weekForm) as Cat[]).filter((c) => weekForm[c].text.trim() || weekForm[c].file)
     if (filled.length === 0) { alert('Нэг ч хэсэгт мэдээлэл оруулаагүй байна'); return }
+    const monday = mondayOfDate(weekDate || today())
+    if (monday > today()) { alert('Ирээдүйн долоо хоногт тайлан оруулах боломжгүй'); return }
+    if (reportedWeeks.has(monday) && !confirm(`${monday}-нд эхэлсэн долоо хоногт тайлан аль хэдийн илгээсэн байна. Дахин нэмэх үү?`)) return
+    // Тайлангийн огноо: тухайн долоо хоногийн Баасан (өнгөрсөн бол), эс бөгөөс өнөөдөр
+    const friday = addDays(monday, 4)
+    const reportDate = friday < today() ? friday : today()
     setSaving(true)
-    const monday = mondayOfDate(today())
     const rowsToInsert: Array<{ date: string; teacher_id: string; category: Cat; title: string; description: string | null; file_url: string | null; week_start: string }> = []
     for (const c of filled) {
       const f = weekForm[c].file
       let file_url: string | null = null
       if (f) {
         const path = `juuru/${Date.now()}_${c}_${f.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-        const { error: upErr } = await supabase.storage.from('org-plans').upload(path, f)
+        const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(f))
         if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
         const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
         file_url = pub?.publicUrl || null
       }
       rowsToInsert.push({
-        date: today(),
+        date: reportDate,
         teacher_id: me.id,
         category: c,
         title: `7 хоногийн тайлан (${monday})`,
@@ -181,7 +195,7 @@ export default function JuuruPage() {
     let file_url: string | null = null
     if (repForm.file) {
       const path = `juuru/${Date.now()}_${repForm.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, repForm.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(repForm.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null
@@ -236,7 +250,7 @@ export default function JuuruPage() {
             {iAmDutyTeacher && (
               <div className="flex gap-2 flex-wrap">
                 {iAmOnDutyToday && <Link href="/irts-staff" className="bg-white text-rose-700 hover:bg-white/90 px-3 py-2 rounded-lg text-sm font-semibold">⏰ Ажилтны ирц бүртгэх</Link>}
-                <button onClick={() => setShowRepForm(true)} className="bg-white/20 hover:bg-white/30 px-3 py-2 rounded-lg text-sm font-semibold">+ Тайлан оруулах</button>
+                <button onClick={() => openWeekForm()} className="bg-white/20 hover:bg-white/30 px-3 py-2 rounded-lg text-sm font-semibold">+ Тайлан оруулах</button>
               </div>
             )}
           </div>
@@ -335,7 +349,7 @@ export default function JuuruPage() {
             </div>
             {iAmDutyTeacher && (
               <div className="flex justify-end mb-3">
-                <button onClick={() => { setRepForm({ ...repForm, category: repCat, date: today(), title: '', description: '', file: null, extraLinks: '' }); setShowRepForm(true) }} className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">+ {CATS[repCat].icon} {CATS[repCat].label} нэмэх</button>
+                <button onClick={() => { setRepForm({ ...repForm, category: repCat, date: today(), title: '', description: '', file: null, extraLinks: '' }); openWeekForm() }} className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">+ {CATS[repCat].icon} {CATS[repCat].label} нэмэх</button>
               </div>
             )}
             {(() => {
@@ -408,6 +422,31 @@ export default function JuuruPage() {
               <p className="text-xs text-slate-500 mt-1">Долоо хоногийн эцэст 1 удаа — бүх чиглэлийг хамарсан нэгдсэн тайлан</p>
             </div>
             <div className="p-5 space-y-4">
+              <div className="border border-rose-200 bg-rose-50/50 rounded-lg p-4">
+                <label className="block text-sm font-semibold text-slate-800 mb-1">🗓 Аль долоо хоногийн тайлан бэ?</label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input type="date" value={weekDate} max={today()} onChange={(e) => setWeekDate(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+                  <span className="text-xs text-slate-600">
+                    → {weekLabel(mondayOfDate(weekDate || today()))}
+                    {reportedWeeks.has(mondayOfDate(weekDate || today())) && <span className="ml-1 text-emerald-700">(тайлан илгээсэн)</span>}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">Өнгөрсөн долоо хоногийн тайланг нөхөж оруулахдаа тухайн долоо хоногийн аль нэг өдрийг сонгоно.</p>
+                {myWeeks.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {myWeeks.slice(0, 12).map((m) => {
+                      const done = reportedWeeks.has(m)
+                      const active = mondayOfDate(weekDate || today()) === m
+                      return (
+                        <button key={m} type="button" onClick={() => setWeekDate(m)}
+                          className={`text-xs px-2.5 py-1 rounded-full border ${active ? 'bg-rose-600 text-white border-rose-600' : done ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-300'}`}>
+                          {weekLabel(m)} {done ? '✓' : '⚠ тайлангүй'}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
               {(Object.keys(CATS) as Cat[]).map((c) => (
                 <div key={c} className="border border-slate-200 rounded-lg p-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -434,12 +473,23 @@ export default function JuuruPage() {
   )
 }
 
+function addDays(d: string, n: number): string {
+  const dt = new Date(d + 'T00:00:00')
+  dt.setDate(dt.getDate() + n)
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+}
+function weekLabel(monday: string): string {
+  const fri = addDays(monday, 4)
+  return `${Number(monday.slice(5, 7))}/${Number(monday.slice(8, 10))} — ${Number(fri.slice(5, 7))}/${Number(fri.slice(8, 10))}`
+}
+
 function mondayOfDate(d: string): string {
   const dt = new Date(d + 'T00:00:00')
   const dow = dt.getDay()
   const off = dow === 0 ? -6 : 1 - dow
   dt.setDate(dt.getDate() + off)
-  return dt.toISOString().split('T')[0]
+  // Орон нутгийн цагаар форматлана (toISOString нь UTC+8-д нэг өдрөөр хойш шилжүүлдэг байсан)
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 }
 
 const MONTHS_MN = ['1-р сар','2-р сар','3-р сар','4-р сар','5-р сар','6-р сар','7-р сар','8-р сар','9-р сар','10-р сар','11-р сар','12-р сар']

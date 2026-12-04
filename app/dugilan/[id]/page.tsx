@@ -4,6 +4,7 @@ import { useEffect, useState, use, useMemo } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Employee = { id: string; last_name: string; first_name: string; positions?: { name: string } }
 type Club = {
@@ -169,7 +170,7 @@ export default function ClubDetailPage({ params }: { params: Promise<{ id: strin
     let file_url = editingAct?.file_url || null
     if (actForm.file) {
       const path = `clubs/${clubId}/${Date.now()}_${actForm.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, actForm.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(actForm.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSavingAct(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null

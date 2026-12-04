@@ -42,3 +42,4 @@ next-env.d.ts
 
 # дотоод лавлах (нууц, холбоос агуулсан): git-д оруулахгүй
 SYSTEM_INFO.md
+storage-backup/
