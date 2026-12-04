@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Child = { id: string; last_name: string; first_name: string; birth_date: string | null; groups?: { name: string; icon: string; color: string } }
 type Employee = { id: string; last_name: string; first_name: string; positions?: { name: string } }
@@ -199,7 +200,7 @@ export default function EmchPage() {
     let file_url = editing?.file_url || null
     if (form.file) {
       const path = `health/${Date.now()}_${form.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, form.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(form.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null
@@ -251,7 +252,7 @@ export default function EmchPage() {
     let photo_url = editInsp?.photo_url || null
     if (inspForm.file) {
       const path = `inspections/${Date.now()}_${inspForm.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, inspForm.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(inspForm.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSavingInsp(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       photo_url = pub?.publicUrl || null

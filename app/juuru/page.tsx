@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Duty = { id: string; date: string; teacher_id: string; note: string | null; employees?: { last_name: string; first_name: string } | null }
 type Report = { id: string; date: string; week_start?: string | null; teacher_id: string; category: string; title: string | null; description: string | null; file_url: string | null; extra_links: string[]; created_at: string; employees?: { last_name: string; first_name: string } | null }
@@ -161,7 +162,7 @@ export default function JuuruPage() {
       let file_url: string | null = null
       if (f) {
         const path = `juuru/${Date.now()}_${c}_${f.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-        const { error: upErr } = await supabase.storage.from('org-plans').upload(path, f)
+        const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(f))
         if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
         const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
         file_url = pub?.publicUrl || null
@@ -194,7 +195,7 @@ export default function JuuruPage() {
     let file_url: string | null = null
     if (repForm.file) {
       const path = `juuru/${Date.now()}_${repForm.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, repForm.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(repForm.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null

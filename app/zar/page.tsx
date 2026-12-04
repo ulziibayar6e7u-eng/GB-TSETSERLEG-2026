@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Employee = { id: string; last_name: string; first_name: string; positions?: { name: string } }
 type Announcement = {
@@ -81,7 +82,7 @@ export default function ZarPage() {
     let file_url = editing?.file_url || null
     if (form.file) {
       const path = `announcements/${Date.now()}_${form.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, form.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(form.file))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null

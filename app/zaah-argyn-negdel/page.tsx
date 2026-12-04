@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Kind = 'activity' | 'support' | 'reading' | 'walk'
 
@@ -122,7 +123,7 @@ export default function ZaahArgynNegdelPage() {
 
   async function uploadOne(f: File) {
     const path = `zaah-argyn-negdel/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-    const { error } = await supabase.storage.from('org-plans').upload(path, f)
+    const { error } = await supabase.storage.from('org-plans').upload(path, await compressImage(f))
     if (error) throw error
     const { data } = supabase.storage.from('org-plans').getPublicUrl(path)
     return data.publicUrl

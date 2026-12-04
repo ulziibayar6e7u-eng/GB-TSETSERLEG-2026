@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase-browser'
 import { useMe, canSeeAllChildren } from '@/lib/useMe'
 import { PLAN_TYPES, PHASES, type PhaseKey } from '@/lib/orgPlanTypes'
 import dynamic from 'next/dynamic'
+import { compressImage } from '@/lib/image-compress'
 const PdfAnnotator = dynamic(() => import('@/components/PdfAnnotator'), { ssr: false })
 type Stroke = { page: number; pts: [number, number][]; color: string; width: number }
 
@@ -135,7 +136,7 @@ export default function PlanTypeDetailPage({ params }: { params: Promise<{ type:
     let file_url = editing?.file_url || null
     if (form.file) {
       const path = `${type}/${activePhase}/${Date.now()}_${form.file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, form.file)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(form.file))
       if (upErr) { alert('Файл байршуулах алдаа: ' + upErr.message); setSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null

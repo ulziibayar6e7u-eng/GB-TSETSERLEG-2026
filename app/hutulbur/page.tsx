@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe, canSeeAllChildren } from '@/lib/useMe'
 import FileViewer from '@/components/FileViewer'
+import { compressImage } from '@/lib/image-compress'
 
 type Group = { id: number; code: string; name: string; icon: string; color: string; age_group: string | null }
 type Area = { code: string; name: string; icon: string; color: string; sort_order: number }
@@ -158,7 +159,7 @@ export default function HutulburPage() {
     let file_url: string | null = null
     if (dlgFile) {
       const path = `outcomes/${Date.now()}_${dlgFile.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, dlgFile)
+      const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(dlgFile))
       if (upErr) { alert('Файл алдаа: ' + upErr.message); setDlgSaving(false); return }
       const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
       file_url = pub?.publicUrl || null

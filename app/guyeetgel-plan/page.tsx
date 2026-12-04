@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useMe } from '@/lib/useMe'
+import { compressImage } from '@/lib/image-compress'
 
 type Plan = {
   id: string; employee_id: string; school_year: number; category: string
@@ -59,7 +60,7 @@ export default function PerformancePlanPage() {
     if (!me) return
     setUploading(true)
     const path = `plan-docs/${schoolYear}_${targetEmpId}_${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`
-    const { error: upErr } = await supabase.storage.from('org-plans').upload(path, file)
+    const { error: upErr } = await supabase.storage.from('org-plans').upload(path, await compressImage(file))
     if (upErr) { alert('Файл алдаа: '+upErr.message); setUploading(false); return }
     const { data: pub } = supabase.storage.from('org-plans').getPublicUrl(path)
     const file_url = pub?.publicUrl || null
