@@ -13,6 +13,7 @@ type Employee = {
   phone: string | null
   email: string | null
   is_admin: boolean
+  is_duty_teacher?: boolean | null
   status: string
   auth_user_id: string | null
   positions?: Position
@@ -54,6 +55,7 @@ export default function AjiltanPage() {
     phone: '',
     email: '',
     is_admin: false,
+    is_duty_teacher: false,
   })
 
   async function loadData() {
@@ -82,6 +84,7 @@ export default function AjiltanPage() {
       phone: '',
       email: '',
       is_admin: false,
+      is_duty_teacher: false,
     })
     setShowForm(true)
   }
@@ -96,6 +99,7 @@ export default function AjiltanPage() {
       phone: emp.phone || '',
       email: emp.email || '',
       is_admin: emp.is_admin,
+      is_duty_teacher: !!emp.is_duty_teacher,
     })
     setShowForm(true)
   }
@@ -110,12 +114,12 @@ export default function AjiltanPage() {
       phone: form.phone || null,
       email: form.email || null,
       is_admin: form.is_admin,
+      is_duty_teacher: form.is_duty_teacher,
     }
-    if (editing) {
-      await supabase.from('employees').update(payload).eq('id', editing.id)
-    } else {
-      await supabase.from('employees').insert(payload)
-    }
+    const { error } = editing
+      ? await supabase.from('employees').update(payload).eq('id', editing.id)
+      : await supabase.from('employees').insert(payload)
+    if (error) { alert('Хадгалахад алдаа гарлаа: ' + error.message); return }
     setShowForm(false)
     loadData()
   }
@@ -458,6 +462,15 @@ export default function AjiltanPage() {
                   className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="text-sm text-slate-700">Системийн админ эрхтэй</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.is_duty_teacher}
+                  onChange={(e) => setForm({ ...form, is_duty_teacher: e.target.checked })}
+                  className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                />
+                <span className="text-sm text-slate-700">🛎 Жижүүр багш (жижүүрийн хуваарьт гарна)</span>
               </label>
               <div className="flex gap-2 pt-2">
                 <button
