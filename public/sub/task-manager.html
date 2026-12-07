@@ -168,10 +168,27 @@
 
 <script>
 // ═══════ SUPABASE ═══════
-const SUPABASE_URL = window.SUPABASE_URL || "";
-const SUPABASE_KEY = window.SUPABASE_KEY || "";
 let sb = null;
-if (SUPABASE_URL && SUPABASE_KEY && window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+if (window.SUPABASE_URL && window.SUPABASE_KEY && window.supabase) {
+  sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
+}
+
+// Үндсэн Next.js систем (/uureg)-ээс нэвтэрсэн хэрэглэгчийн session-ийг хүлээн авна
+window.addEventListener('message', async (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  const d = ev.data;
+  if (!d || d.type !== 'SB_SESSION' || !d.url || !d.anonKey || !d.access_token || !d.refresh_token) return;
+  if (!window.supabase) return;
+  if (!sb) {
+    sb = window.supabase.createClient(d.url, d.anonKey);
+  }
+  try {
+    await sb.auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token });
+    await loadTasks();
+  } catch (e) {
+    console.error('Session холбоход алдаа гарлаа');
+  }
+});
 
 // ═══════ ГЛОБАЛ ТӨЛӨВ ═══════
 let currentUserId = null;   // Одоогийн нэвтэрсэн ажилтны staff_id
@@ -208,7 +225,13 @@ function init() {
     }
   } catch(e) {}
 
-  loadTasks();
+  if (sb) {
+    loadTasks();
+  } else if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'SB_READY' }, window.location.origin);
+  } else {
+    showMsg('error', 'Энэ хуудсыг үндсэн системээр нэвтэрч (/uureg) ашиглана уу.');
+  }
 }
 
 function onUserChange() {

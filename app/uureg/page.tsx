@@ -1,11 +1,48 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMe } from '@/lib/useMe'
+import { createClient } from '@/lib/supabase-browser'
 
 export default function UuregPage() {
   const { me, loading } = useMe()
   const [fullscreen, setFullscreen] = useState(false)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const supabase = useMemo(() => createClient(), [])
+
+  const sendSessionToIframe = useCallback(async () => {
+    const win = iframeRef.current?.contentWindow
+    if (!win) return
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return
+    win.postMessage(
+      {
+        type: 'SB_SESSION',
+        url: process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+        anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      },
+      window.location.origin
+    )
+  }, [supabase])
+
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return
+      if (ev.data?.type === 'SB_READY') {
+        void sendSessionToIframe()
+      }
+    }
+    window.addEventListener('message', onMessage)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      void sendSessionToIframe()
+    })
+    return () => {
+      window.removeEventListener('message', onMessage)
+      subscription.unsubscribe()
+    }
+  }, [sendSessionToIframe, supabase])
 
   if (loading) return <div className="p-8 text-slate-500">Ачааллаж байна...</div>
 
@@ -23,7 +60,13 @@ export default function UuregPage() {
             ✕ Хаах
           </button>
         </div>
-        <iframe src={iframeUrl} className="flex-1 w-full border-0" />
+        <iframe
+          ref={iframeRef}
+          src={iframeUrl}
+          onLoad={() => void sendSessionToIframe()}
+          className="flex-1 w-full border-0"
+          title="Үүрэг даалгавар"
+        />
       </div>
     )
   }
@@ -41,7 +84,13 @@ export default function UuregPage() {
         <button onClick={() => setFullscreen(true)} title="Бүтэн дэлгэц" className="bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg text-sm">⛶</button>
       </div>
       <div className="flex-1 bg-slate-100 relative">
-        <iframe src={iframeUrl} className="absolute inset-0 w-full h-full border-0" title="Үүрэг даалгавар" />
+        <iframe
+          ref={iframeRef}
+          src={iframeUrl}
+          onLoad={() => void sendSessionToIframe()}
+          className="absolute inset-0 w-full h-full border-0"
+          title="Үүрэг даалгавар"
+        />
       </div>
     </div>
   )
