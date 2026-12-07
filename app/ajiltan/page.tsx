@@ -47,6 +47,10 @@ export default function AjiltanPage() {
   const [authForm, setAuthForm] = useState({ email: '', password: '' })
   const [authError, setAuthError] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
+  const [pwFor, setPwFor] = useState<Employee | null>(null)
+  const [pwValue, setPwValue] = useState('')
+  const [pwError, setPwError] = useState('')
+  const [pwLoading, setPwLoading] = useState(false)
   const [form, setForm] = useState({
     last_name: '',
     first_name: '',
@@ -164,6 +168,26 @@ export default function AjiltanPage() {
     loadData()
   }
 
+  async function savePassword(e: React.FormEvent) {
+    e.preventDefault()
+    if (!pwFor) return
+    setPwLoading(true)
+    setPwError('')
+    const res = await fetch('/api/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ employee_id: pwFor.id, password: pwValue }),
+    })
+    const data = await res.json().catch(() => ({}))
+    setPwLoading(false)
+    if (!res.ok) { setPwError(data.error || 'Алдаа гарлаа'); return }
+    alert(`✅ ${pwFor.last_name}.${pwFor.first_name}-ийн нууц үг солигдлоо.
+
+Шинэ нууц үгийг тухайн хүнд шууд хэлж өгнө үү.`)
+    setPwFor(null)
+    setPwValue('')
+  }
+
   const filtered = employees.filter((e) => {
     const fullName = `${e.last_name}.${e.first_name}`.toLowerCase()
     const matchSearch = search === '' || fullName.includes(search.toLowerCase())
@@ -265,9 +289,17 @@ export default function AjiltanPage() {
                       <td className="px-4 py-3 text-sm text-slate-600">{emp.email || '-'}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {emp.auth_user_id ? (
-                          <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded mr-3">
-                            ✓ Нэвтрэх эрхтэй
-                          </span>
+                          <>
+                            <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded mr-2">
+                              ✓ Нэвтрэх эрхтэй
+                            </span>
+                            <button
+                              onClick={() => { setPwFor(emp); setPwValue(''); setPwError('') }}
+                              className="text-amber-600 hover:text-amber-800 text-sm font-medium mr-3"
+                            >
+                              🔐 Нууц үг
+                            </button>
+                          </>
                         ) : (
                           <button
                             onClick={() => openAuth(emp)}
@@ -297,6 +329,37 @@ export default function AjiltanPage() {
           )}
         </div>
       </div>
+
+      {pwFor && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+            <div className="p-5 border-b border-slate-200">
+              <h2 className="text-lg font-semibold text-slate-800">🔐 Нууц үг солих</h2>
+              <p className="text-sm text-slate-600 mt-1">{pwFor.last_name}.{pwFor.first_name} — {pwFor.email || ''}</p>
+            </div>
+            <form onSubmit={savePassword} className="p-5 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Шинэ нууц үг (8+ тэмдэгт)</label>
+                <input
+                  type="text"
+                  required
+                  minLength={8}
+                  autoComplete="off"
+                  value={pwValue}
+                  onChange={(e) => setPwValue(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <p className="text-xs text-slate-500 mt-1">Нууц үгийг та өөрөө бичнэ. Хадгалсны дараа тухайн хүнд шууд хэлж өгнө.</p>
+              </div>
+              {pwError && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{pwError}</div>}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setPwFor(null)} className="flex-1 px-4 py-2.5 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 font-medium">Болих</button>
+                <button type="submit" disabled={pwLoading} className="flex-1 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white rounded-lg font-medium">{pwLoading ? 'Хадгалж байна...' : 'Хадгалах'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {authFor && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
