@@ -180,7 +180,7 @@ export default function AjiltanPage() {
     })
     const data = await res.json().catch(() => ({}))
     setPwLoading(false)
-    if (!res.ok) { setPwError(data.error || 'Алдаа гарлаа'); return }
+    if (!res.ok) { setPwError((data.error || 'Алдаа гарлаа') + (data.detail ? ` [${data.detail}]` : '')); return }
     alert(`✅ ${pwFor.last_name}.${pwFor.first_name}-ийн нууц үг солигдлоо.
 
 Шинэ нууц үгийг тухайн хүнд шууд хэлж өгнө үү.`)
