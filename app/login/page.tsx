@@ -7,7 +7,11 @@ import { createClient } from '@/lib/supabase-browser'
 function LoginInner() {
   const router = useRouter()
   const params = useSearchParams()
-  const redirect = params.get('redirect') || '/'
+  const rawRedirect = params.get('redirect') || '/'
+  const redirect =
+    rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/\\')
+      ? rawRedirect
+      : '/'
   const supabase = createClient()
 
   const [email, setEmail] = useState('')
