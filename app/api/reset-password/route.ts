@@ -44,12 +44,18 @@ export async function POST(request: Request) {
   })
   const { error } = await admin.auth.admin.updateUserById(emp.auth_user_id, { password })
   if (error) {
-    console.error('reset-password: алдаа', error.status || '')
-    const notFound = /not found|no user/i.test(error.message)
+    // Нууц үг, нэр лог-д орохгүй: зөвхөн алдааны төрөл
+    const code = (error as { code?: string }).code || ''
+    console.error('reset-password: алдаа', error.status || '', code)
+    const notFound = /not found|no user/i.test(error.message) || code === 'user_not_found'
+    const weak = code === 'weak_password' || /password/i.test(error.message)
     return NextResponse.json({
       error: notFound
         ? 'Нэвтрэх эрх олдсонгүй (ажилтны бүртгэл холбоосгүй байна). Супервайзерт мэдэгдэнэ үү.'
-        : 'Нууц үг солиход алдаа гарлаа',
+        : weak
+          ? 'Нууц үг хүлээн зөвшөөрөгдсөнгүй (хэт энгийн эсвэл хориотой). Урт, олон төрлийн тэмдэгттэй нууц үг оруулна уу.'
+          : 'Нууц үг солиход алдаа гарлаа',
+      detail: `${error.status || ''} ${code} ${error.message}`.trim().slice(0, 200),
     }, { status: 400 })
   }
   return NextResponse.json({ success: true })
